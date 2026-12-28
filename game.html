@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>樱色跑道 · 开发者换季版 v16</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0614;touch-action:none;
+    font-family:system-ui,"PingFang SC",sans-serif;user-select:none;-webkit-user-select:none}
+  canvas{display:block}
+  #hud{position:fixed;top:14px;left:16px;color:#fff;font-size:16px;letter-spacing:1px;z-index:10;
+       text-shadow:0 0 14px #ff6bd6;pointer-events:none}
+  #hud b{color:#ff8fe0;font-size:21px}
+  #seasonTag{display:inline-block;margin-left:12px;padding:2px 10px;border-radius:999px;
+       background:rgba(255,255,255,.14);border:1px solid rgba(255,140,220,.5);font-size:14px}
+  .sideBtn{position:fixed;z-index:12;padding:8px 16px;border-radius:999px;
+       border:1.5px solid rgba(255,140,220,.55);background:rgba(30,12,48,.6);color:#fff;
+       font-size:14px;letter-spacing:1px;cursor:pointer;
+       backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+       box-shadow:0 0 16px rgba(255,107,214,.28);transition:all .2s}
+  .sideBtn.on{background:linear-gradient(90deg,#ff6bd6,#7b6bff);border-color:#fff;
+       box-shadow:0 0 24px rgba(255,107,214,.75)}
+  .sideBtn:active{transform:scale(.95)}
+  #observeBtn{right:16px;bottom:56px}
+  #devBtn{left:16px;bottom:56px}
+  /* 右侧换季按钮组（开发者模式显示） */
+  #seasonPanel{position:fixed;right:14px;top:46%;transform:translateY(-50%);
+       display:none;flex-direction:column;gap:12px;z-index:13}
+  #seasonPanel.show{display:flex}
+  .seasonBtn{width:52px;height:52px;border-radius:16px;border:2px solid rgba(255,255,255,.7);
+       cursor:pointer;transition:all .18s;position:relative;
+       box-shadow:0 0 14px rgba(0,0,0,.35)}
+  .seasonBtn:active{transform:scale(.9)}
+  .seasonBtn.active{border-color:#fff;box-shadow:0 0 22px rgba(255,255,255,.85);
+       transform:scale(1.08)}
+  .seasonBtn span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+       color:#fff;font-size:13px;letter-spacing:1px;text-shadow:0 1px 4px rgba(0,0,0,.6);
+       pointer-events:none}
+  .s-spring{background:linear-gradient(145deg,#ffb6dc,#ff6bb5)}
+  .s-summer{background:linear-gradient(145deg,#7dffb0,#1fa86a)}
+  .s-autumn{background:linear-gradient(145deg,#ffb347,#e8551a)}
+  .s-winter{background:linear-gradient(145deg,#d6ecff,#5b8fd8)}
+  #hint{position:fixed;bottom:14px;left:0;right:0;text-align:center;color:#fff;opacity:.5;
+        font-size:13px;z-index:10;pointer-events:none;letter-spacing:1px}
+  .mask{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+        flex-direction:column;background:rgba(6,2,14,.78);color:#fff;z-index:20;text-align:center}
+  .mask.hidden{display:none}
+  .mask h1{font-size:38px;margin:0 0 6px;color:#ff8fe0;text-shadow:0 0 26px #ff3fb5;letter-spacing:2px}
+  .mask h2{font-size:30px;margin:0 0 8px;color:#ff8fe0;text-shadow:0 0 26px #ff3fb5;letter-spacing:2px}
+  .mask p{margin:4px;opacity:.85;font-size:16px}
+  .mask button{margin-top:22px;padding:13px 34px;border:0;border-radius:999px;font-size:17px;
+        color:#fff;cursor:pointer;letter-spacing:1px;
+        background:linear-gradient(90deg,#ff6bd6,#7b6bff);
+        box-shadow:0 0 28px rgba(255,107,214,.6)}
+  .mask button:active{transform:scale(.96)}
+  #flash{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:15;transition:opacity .35s}
+  #devLayer{position:fixed;inset:0;background:rgba(4,1,10,.82);z-index:30;
+       display:none;align-items:center;justify-content:center;flex-direction:column}
+  #devLayer.show{display:flex}
+  #devLayer .box{background:rgba(24,10,40,.95);border:1.5px solid rgba(255,140,220,.5);
+       border-radius:20px;padding:26px 30px;box-shadow:0 0 40px rgba(255,107,214,.35);
+       display:flex;flex-direction:column;align-items:center;gap:14px}
+  #devLayer h3{margin:0;font-size:19px;color:#ff8fe0;letter-spacing:2px}
+  #devPwd{width:180px;padding:10px 14px;border-radius:10px;border:1.5px solid rgba(255,140,220,.5);
+       background:rgba(0,0,0,.45);color:#fff;font-size:20px;text-align:center;letter-spacing:8px;
+       outline:none}
+  #devPwd:focus{border-color:#ff6bd6;box-shadow:0 0 14px rgba(255,107,214,.5)}
+  #devLayer .row{display:flex;gap:12px}
+  #devLayer button{padding:9px 22px;border-radius:999px;border:0;font-size:15px;cursor:pointer;color:#fff}
+  #devOk{background:linear-gradient(90deg,#ff6bd6,#7b6bff)}
+  #devCancel{background:rgba(255,255,255,.14)}
+  #devErr{height:16px;font-size:13px;color:#ff6b8a;opacity:0}
+  #devErr.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="hud">距离 <b id="dist">0</b> m　樱花币 <b id="coin">0</b><span id="seasonTag">春 · 樱花</span></div>
+<button id="observeBtn" class="sideBtn">观赏模式</button>
+<button id="devBtn" class="sideBtn">开发者</button>
+
+<div id="seasonPanel">
+  <button class="seasonBtn s-spring" data-season="0"><span>春</span></button>
+  <button class="seasonBtn s-summer" data-season="1"><span>夏</span></button>
+  <button class="seasonBtn s-autumn" data-season="2"><span>秋</span></button>
+  <button class="seasonBtn s-winter" data-season="3"><span>冬</span></button>
+</div>
+
+<div id="hint">左右滑变道 · 上滑跳跃 · 下滑滑铲</div>
+<div id="flash"></div>
+
+<div id="devLayer">
+  <div class="box">
+    <h3>开发者密码</h3>
+    <input id="devPwd" type="password" inputmode="numeric" maxlength="6" placeholder="···" />
+    <div id="devErr">密码不对</div>
+    <div class="row">
+      <button id="devCancel">取消</button>
+      <button id="devOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="startMask">
+  <h1>樱色跑道</h1>
+  <p>左右滑变道　上滑跳跃　下滑滑铲<br>左下开发者 · 右下观赏模式</p>
+  <button id="startBtn">开始游戏</button>
+</div>
+
+<div class="mask hidden" id="overMask">
+  <h2>撞上了</h2>
+  <p>距离 <span id="fdist">0</span> m　樱花币 <span id="fcoin">0</span></p>
+  <button id="againBtn">重新开始</button>
+</div>
+
+<script type="module">
+import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+
+const LANES = [-2.2, 0, 2.2];
+const GRAV = -26;
+const JUMP_V = 9.6;
+const SEASON_SPAN_NORMAL  = 1500;
+const SEASON_SPAN_OBSERVE = 700;
+const DEV_PASSWORD = '000';
+
+const SKIN = {
+  hair:      0xbfd8ff,
+  hairShade: 0x8fb2f0,
+  hairInner: 0xe8f2ff,
+  earOuter:  0xf2f7ff,
+  earInner:  0xffd6ec,
+  skin:      0xffe6d6,
+  skinShade: 0xf0b8a0,
+  eye:       0x4f6bd8,
+  pupil:     0x24306e,
+  star:      0xffe45c,
+  blush:     0xffa8c8,
+  headband:  0x241f2e,
+  earmuff:   0xf4f6ff,
+  earmuffRim:0x3b3650,
+  letterF:   0x5a8cf0,
+  shirt:     0xfafbff,
+  shirtShade:0xd8dcf0,
+  ribbon:    0x6b8ff5,
+  sock:      0xeef2ff,
+  shoe:      0x2a2338,
+  tie:       0x5a8cf0
+};
+
+const SEASONS = [
+  {
+    name: '春 · 樱花',
+    skyTop: 0x11051f, skyMid: 0x5e2170, skyBot: 0xff8fbf,
+    fog: 0x2b1040, fogDensity: 0.0105,
+    road: 0x150a24, roadEmissive: 0x2a0f3f,
+    laneLine: 0xff4fb5, edge: 0x35e0ff, strip: 0x7b6bff,
+    crown: 0xff8fd0, crownEmissive: 0xff4fa8, trunk: 0x2a1a30,
+    particle: 0xffb3dd, particleCount: 140, particleSize: 0.13,
+    treetype: 'sakura', flash: '#ff8fd0'
+  },
+  {
+    name: '夏 · 绿荫',
+    skyTop: 0x041a2e, skyMid: 0x1d6a8a, skyBot: 0x9be8d8,
+    fog: 0x0b2a3a, fogDensity: 0.009,
+    road: 0x0a1a20, roadEmissive: 0x123038,
+    laneLine: 0x4dffb8, edge: 0xffe066, strip: 0x35c8ff,
+    crown: 0x3fd66a, crownEmissive: 0x1a8a3a, trunk: 0x2a1f18,
+    particle: 0xa8f0a0, particleCount: 110, particleSize: 0.11,
+    treeType: 'broadleaf', flash: '#7dffb0'
+  },
+  {
+    name: '秋 · 枫叶',
+    skyTop: 0x220b08, skyMid: 0x8a3410, skyBot: 0xffc46b,
+    fog: 0x3a180a, fogDensity: 0.011,
+    road: 0x1e1008, roadEmissive: 0x3a1c0a,
+    laneLine: 0xff9a2e, edge: 0xffe066, strip: 0xff6b3a,
+    crown: 0xff6a2a, crownEmissive: 0xc43a10, trunk: 0x2a1a12,
+    particle: 0xffb060, particleCount: 130, particleSize: 0.14,
+    treeType: 'maple', flash: '#ff9a40'
+  },
+  {
+    name: '冬 · 雪境',
+    skyTop: 0x0a1424, skyMid: 0x3a5a8a, skyBot: 0xdcecff,
+    fog: 0x1a2a44, fogDensity: 0.013,
+    road: 0x121a2a, roadEmissive: 0x223a5a,
+    laneLine: 0x9fd8ff, edge: 0xffffff, strip: 0xbfe0ff,
+    crown: 0xf2f7ff, crownEmissive: 0x9fc4ff, trunk: 0x3a3040,
+    particle: 0xffffff, particleCount: 160, particleSize: 0.10,
+    treeType: 'snow', flash: '#dcecff'
+  }
+];
+
+const isMobile = innerWidth < 760;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x2b1040, 0.0105);
+
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 600);
+camera.position.set(0, 4.4, 8.2);
+camera.lookAt(0, 1.6, -10);
+
+const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = false;
+document.body.appendChild(renderer.domElement);
+
+const skyUniforms = {
+  cTop: { value: new THREE.Color(SEASONS[0].skyTop) },
+  cMid: { value: new THREE.Color(SEASONS[0].skyMid) },
+  cBot: { value: new THREE.Color(SEASONS[0].skyBot) }
+};
+scene.add(new THREE.Mesh(
+  new THREE.SphereGeometry(360, 24, 16),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    uniforms: skyUniforms,
+    vertexShader: `varying vec3 vP; void main(){ vP = position;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `
+      uniform vec3 cTop, cMid, cBot; varying vec3 vP;
+      void main(){
+        float h = normalize(vP).y;
+        vec3 c = mix(cBot, cMid, smoothstep(-0.05, 0.30, h));
+        vec3 c2 = mix(c, cTop, smoothstep(0.22, 0.85, h));
+        gl_FragColor = vec4(c2, 1.0);
+      }`
+  })
+));
+
+scene.add(new THREE.AmbientLight(0x9a6cc8, 1.35));
+const key = new THREE.DirectionalLight(0xffd9f0, 1.6);
+key.position.set(6, 14, 8);
+scene.add(key);
+const rim = new THREE.PointLight(0x35e0ff, 60, 40, 2);
+rim.position.set(-5, 4, 5);
+scene.add(rim);
+
+function toonMat(baseColor, shadeColor, opts = {}) {
+  const base = new THREE.Color(baseColor);
+  const shade = new THREE.Color(shadeColor);
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uBase:  { value: base },
+      uShade: { value: shade },
+      uLightDir: { value: new THREE.Vector3(0.4, 0.8, 0.6).normalize() },
+      uRimColor: { value: new THREE.Color(opts.rim || 0xffd0f0) },
+      uRimPow:   { value: opts.rimPow ?? 2.6 },
+      uRimStr:   { value: opts.rimStr ?? 0.55 },
+      uOpacity:  { value: opts.opacity ?? 1.0 }
+    },
+    vertexShader: `
+      varying vec3 vN; varying vec3 vV;
+      void main(){
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vN = normalize(mat3(modelMatrix) * normal);
+        vV = normalize(cameraPosition - wp.xyz);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      uniform vec3 uBase, uShade, uLightDir, uRimColor;
+      uniform float uRimPow, uRimStr, uOpacity;
+      varying vec3 vN; varying vec3 vV;
+      void main(){
+        vec3 n = normalize(vN);
+        vec3 v = normalize(vV);
+        float ndl = dot(n, normalize(uLightDir));
+        float t1 = smoothstep(-0.08, 0.10, ndl);
+        float t2 = smoothstep(0.32, 0.48, ndl);
+        vec3 col = mix(uShade, uBase, t1);
+        col = mix(col, uBase * 1.08, t2 * 0.5);
+        float fres = pow(1.0 - max(dot(n, v), 0.0), uRimPow);
+        col += uRimColor * fres * uRimStr;
+        gl_FragColor = vec4(col, uOpacity);
+      }`,
+    transparent: (opts.opacity ?? 1.0) < 1.0
+  });
+}
+
+const roadMat = new THREE.MeshStandardMaterial({
+  color: SEASONS[0].road, roughness: 0.55, metalness: 0.4,
+  emissive: SEASONS[0].roadEmissive, emissiveIntensity: 0.7
+});
+const road = new THREE.Mesh(new THREE.PlaneGeometry(10, 420), roadMat);
+road.rotation.x = -Math.PI / 2;
+road.position.z = -200;
+scene.add(road);
+
+const lineMat = new THREE.MeshBasicMaterial({ color: SEASONS[0].laneLine });
+for (const x of [-3.35, -1.1, 1.1, 3.35]) {
+  const seg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 420), lineMat);
+  seg.position.set(x, 0.012, -200);
+  scene.add(seg);
+}
+const edgeMat = new THREE.MeshBasicMaterial({ color: SEASONS[0].edge });
+for (const x of [-4.9, 4.9]) {
+  const e = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 420), edgeMat);
+  e.position.set(x, 0.03, -200);
+  scene.add(e);
+}
+
+const strips = [];
+const stripGeo = new THREE.BoxGeometry(9.8, 0.01, 0.35);
+const stripMat = new THREE.MeshBasicMaterial({ color: SEASONS[0].strip, transparent: true, opacity: 0.35 });
+for (let i = 0; i < 18; i++) {
+  const s = new THREE.Mesh(stripGeo, stripMat);
+  s.position.set(0, 0.008, -i * 22);
+  scene.add(s);
+  strips.push(s);
+}
+
+const crownMat = new THREE.MeshStandardMaterial({
+  color: SEASONS[0].crown, emissive: SEASONS[0].crownEmissive,
+  emissiveIntensity: 0.9, roughness: 0.8
+});
+const trunkMat = new THREE.MeshStandardMaterial({ color: SEASONS[0].trunk, roughness: 0.9 });
+
+function makeTree(type) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 2.2, 6), trunkMat);
+  trunk.position.y = 1.1;
+  g.add(trunk);
+
+  if (type === 'snow') {
+    for (let i = 0; i < 3; i++) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.95 - i * 0.22, 0.85, 8), crownMat);
+      cone.position.y = 1.8 + i * 0.62;
+      g.add(cone);
+    }
+  } else if (type === 'maple') {
+    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(0.95, 1), crownMat);
+    crown.scale.set(1.1, 0.72, 1.1);
+    crown.position.y = 2.55;
+    g.add(crown);
+    const crown2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.65, 1), crownMat);
+    crown2.position.set(0.55, 2.25, 0.15);
+    g.add(crown2);
+  } else if (type === 'broadleaf') {
+    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.05, 1), crownMat);
+    crown.position.y = 2.7;
+    g.add(crown);
+    const crown2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.72, 1), crownMat);
+    crown2.position.set(0.55, 2.35, 0.15);
+    g.add(crown2);
+    const crown3 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 1), crownMat);
+    crown3.position.set(-0.5, 2.5, -0.2);
+    g.add(crown3);
+  } else {
+    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(0.92, 1), crownMat);
+    crown.position.y = 2.65;
+    g.add(crown);
+    const crown2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 1), crownMat);
+    crown2.position.set(0.5, 2.35, 0.15);
+    g.add(crown2);
+  }
+  return g;
+}
+
+const trees = [];
+const TREE_COUNT = isMobile ? 12 : 18;
+function rebuildTrees(type) {
+  for (const t of trees) scene.remove(t);
+  trees.length = 0;
+  for (let i = 0; i < TREE_COUNT; i++) {
+    const t = makeTree(type);
+    t.position.set((i % 2 ? 1 : -1) * (7 + Math.random() * 1.6), 0, -i * 22);
+    scene.add(t);
+    trees.push(t);
+  }
+}
+rebuildTrees('sakura');
+
+function buildTailSegment(length, r0, r1, material) {
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0, -length * 0.5, 0),
+    new THREE.Vector3(0, -length, 0)
+  ], false, 'catmullrom', 0.5);
+  const SEG = 10, RADIAL = 12;
+  const frames = curve.computeFrenetFrames(SEG, false);
+  const pos = [], nor = [], uv = [], idx = [];
+
+  for (let i = 0; i <= SEG; i++) {
+    const t = i / SEG;
+    const p = curve.getPointAt(t);
+    const r = r0 + (r1 - r0) * t;
+    const N = frames.normals[i];
+    const B = frames.binormals[i];
+    for (let j = 0; j <= RADIAL; j++) {
+      const a = (j / RADIAL) * Math.PI * 2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const oval = 1.0 - 0.20 * Math.cos(a * 2) * 0.5;
+      const nx = (N.x * ca + B.x * sa) * oval;
+      const ny = (N.y * ca + B.y * sa) * oval;
+      const nz = (N.z * ca + B.z * sa) * oval;
+      pos.push(p.x + nx * r, p.y + ny * r, p.z + nz * r);
+      nor.push(nx, ny, nz);
+      uv.push(j / RADIAL, t);
+    }
+  }
+  for (let i = 0; i < SEG; i++) {
+    for (let j = 0; j < RADIAL; j++) {
+      const a = i * (RADIAL + 1) + j;
+      const b = a + RADIAL + 1;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, material);
+}
+
+function createTail(side, hairM, tieM) {
+  const rootJoint = new THREE.Group();
+  rootJoint.position.set(side * 0.26, 1.68, -0.16);
+
+  const rootBall = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), hairM);
+  rootJoint.add(rootBall);
+
+  const tie = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.017, 8, 16), tieM);
+  tie.rotation.x = Math.PI / 2;
+  tie.position.y = -0.06;
+  rootJoint.add(tie);
+
+  const j1 = new THREE.Group();
+  j1.position.y = -0.075;
+  j1.add(buildTailSegment(0.34, 0.098, 0.105, hairM));
+  rootJoint.add(j1);
+
+  const j2 = new THREE.Group();
+  j2.position.y = -0.34;
+  j2.add(buildTailSegment(0.30, 0.105, 0.082, hairM));
+  j1.add(j2);
+
+  const j3 = new THREE.Group();
+  j3.position.y = -0.30;
+  j3.add(buildTailSegment(0.26, 0.082, 0.022, hairM));
+  j2.add(j3);
+
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8),
+    toonMat(SKIN.hairInner, SKIN.hairShade, { rim: 0xffffff, rimStr: 0.4 }));
+  tip.position.y = -0.255;
+  j3.add(tip);
+
+  return { rootJoint, j1, j2, j3, side };
+}
+
+function createArm(side, skinM, shirtM) {
+  const shoulder = new THREE.Group();
+  shoulder.position.set(side * 0.215, 1.27, 0);
+
+  const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.11, 5, 10), shirtM);
+  sleeve.position.y = -0.075;
+  shoulder.add(sleeve);
+
+  const elbow = new THREE.Group();
+  elbow.position.y = -0.18;
+  shoulder.add(elbow);
+
+  const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.050, 0.14, 5, 8), skinM);
+  upperArm.position.y = -0.08;
+  elbow.add(upperArm);
+
+  const wrist = new THREE.Group();
+  wrist.position.y = -0.17;
+  elbow.add(wrist);
+
+  const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.14, 5, 8), skinM);
+  forearm.position.y = -0.075;
+  wrist.add(forearm);
+
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), skinM);
+  hand.scale.set(1.0, 0.85, 0.55);
+  hand.position.set(0, -0.155, 0.005);
+  wrist.add(hand);
+
+  return { shoulder, elbow, wrist, side };
+}
+
+function createLeg(side, skinM, sockM, shoeM) {
+  const hip = new THREE.Group();
+  hip.position.set(side * 0.100, 0.62, 0);
+
+  const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.066, 0.15, 5, 8), skinM);
+  thigh.position.y = -0.10;
+  hip.add(thigh);
+
+  const knee = new THREE.Group();
+  knee.position.y = -0.21;
+  hip.add(knee);
+
+  const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.060, 0.14, 5, 8), skinM);
+  shin.position.y = -0.08;
+  knee.add(shin);
+
+  const ankle = new THREE.Group();
+  ankle.position.y = -0.18;
+  knee.add(ankle);
+
+  const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.068, 0.13, 10), sockM);
+  sock.position.y = -0.06;
+  ankle.add(sock);
+
+  const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.095, 0.24), shoeM);
+  shoe.position.set(0, -0.155, -0.04);
+  ankle.add(shoe);
+
+  const toe = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), shoeM);
+  toe.scale.set(1, 0.75, 1);
+  toe.position.set(0, -0.155, -0.16);
+  ankle.add(toe);
+
+  return { hip, knee, ankle, side };
+}
+
+function createSkirt(skirtMat) {
+  const root = new THREE.Group();
+  root.position.y = 0.76;
+  const panels = [];
+  const N = 4;
+  for (let i = 0; i < N; i++) {
+    const angle = (i / N) * Math.PI * 2;
+    const pivot = new THREE.Group();
+    pivot.rotation.y = angle;
+
+    const seg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.17, 0.32, 0.28, 8, 1, true, -Math.PI / 4, Math.PI / 2),
+      skirtMat
+    );
+    seg.position.y = 0;
+    pivot.add(seg);
+
+    root.add(pivot);
+    panels.push(pivot);
+  }
+  return { root, panels };
+}
+
+function createRibbon(side, ribM) {
+  const top = new THREE.Group();
+  top.position.set(side * 0.038, 1.13, 0.155);
+  top.rotation.z = side * 0.22;
+
+  const upper = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.12, 0.014), ribM);
+  upper.position.y = -0.06;
+  top.add(upper);
+
+  const bottom = new THREE.Group();
+  bottom.position.y = -0.12;
+  top.add(bottom);
+
+  const lower = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.12, 0.014), ribM);
+  lower.position.y = -0.06;
+  bottom.add(lower);
+
+  return { top, bottom, side };
+}
+
+function createRole() {
+  const root = new THREE.Group();
+
+  const skinM   = toonMat(SKIN.skin, SKIN.skinShade, { rim: 0xffe0d0, rimStr: 0.35 });
+  const hairM   = toonMat(SKIN.hair, SKIN.hairShade, { rim: 0xffffff, rimStr: 0.65, rimPow: 2.2 });
+  const earOutM = toonMat(SKIN.earOuter, 0xd8e2f5, { rim: 0xffffff, rimStr: 0.5 });
+  const earInM  = toonMat(SKIN.earInner, 0xf0a8c8, { rim: 0xffffff, rimStr: 0.3 });
+  const bandM   = toonMat(SKIN.headband, 0x120e1a, { rim: 0x6b5a8a, rimStr: 0.5 });
+  const muffM   = toonMat(SKIN.earmuff, 0xd0d6e8, { rim: 0xffffff, rimStr: 0.6 });
+  const rimM    = toonMat(SKIN.earmuffRim, 0x1e1a2a, { rim: 0x8880b0, rimStr: 0.4 });
+  const fM      = toonMat(SKIN.letterF, 0x2f5ab0, { rim: 0x9fc4ff, rimStr: 0.6 });
+  const shirtM  = toonMat(SKIN.shirt, SKIN.shirtShade, { rim: 0xffffff, rimStr: 0.35 });
+  const ribM    = toonMat(SKIN.ribbon, 0x3a58b8, { rim: 0xbfd4ff, rimStr: 0.5 });
+  const sockM   = toonMat(SKIN.sock, 0xc8d0e8, { rim: 0xffffff, rimStr: 0.3 });
+  const shoeM   = toonMat(SKIN.shoe, 0x140e1e, { rim: 0x6a5a8a, rimStr: 0.4 });
+  const tieM    = toonMat(SKIN.tie, 0x2f4fa8, { rim: 0x9fc4ff, rimStr: 0.5 });
+  const skirtM  = toonMat(0xf2f5ff, 0xc8d0e8, { rim: 0xffffff, rimStr: 0.4 });
+  skirtM.side = THREE.DoubleSide;
+
+  const eyeM    = new THREE.MeshBasicMaterial({ color: SKIN.eye });
+  const pupilM  = new THREE.MeshBasicMaterial({ color: SKIN.pupil });
+  const starM   = new THREE.MeshBasicMaterial({ color: SKIN.star });
+  const whiteM  = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const blushM  = new THREE.MeshBasicMaterial({ color: SKIN.blush, transparent: true, opacity: 0.55 });
+  const mouthM  = new THREE.MeshBasicMaterial({ color: 0xe27a94 });
+
+  const headGrp = new THREE.Group();
+  headGrp.position.set(0, 1.44, 0);
+  root.add(headGrp);
+  const HY = 1.44;
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.30, 28, 22), skinM);
+  head.scale.set(1, 1.04, 0.94);
+  head.position.y = 1.66 - HY;
+  headGrp.add(head);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.12, 10), skinM);
+  neck.position.y = 1.44;
+  root.add(neck);
+
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 12), eyeM);
+    eye.scale.set(1, 1.22, 0.45);
+    eye.position.set(sx * 0.112, 1.665 - HY, 0.255);
+    headGrp.add(eye);
+
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), pupilM);
+    pupil.scale.set(1, 1.15, 0.45);
+    pupil.position.set(sx * 0.112, 1.665 - HY, 0.285);
+    headGrp.add(pupil);
+
+    const star = new THREE.Group();
+    const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.020, 0.006), starM);
+    const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.075, 0.006), starM);
+    star.add(s1, s2);
+    star.position.set(sx * 0.100, 1.700 - HY, 0.305);
+    headGrp.add(star);
+
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 6), whiteM);
+    dot.position.set(sx * 0.138, 1.622 - HY, 0.288);
+    headGrp.add(dot);
+
+    const blush = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), blushM);
+    blush.scale.set(1, 0.62, 0.22);
+    blush.position.set(sx * 0.190, 1.585 - HY, 0.215);
+    headGrp.add(blush);
+  }
+
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), mouthM);
+  mouth.scale.set(1, 1.15, 0.45);
+  mouth.position.set(0, 1.545 - HY, 0.272);
+  headGrp.add(mouth);
+
+  const bang = new THREE.Mesh(
+    new THREE.SphereGeometry(0.305, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.34), hairM);
+  bang.scale.set(1.0, 0.9, 1.0);
+  bang.position.set(0, 1.795 - HY, 0.045);
+  headGrp.add(bang);
+
+  for (const sx of [-1, 1]) {
+    const side = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), hairM);
+    side.scale.set(0.82, 1.35, 0.85);
+    side.position.set(sx * 0.235, 1.60 - HY, 0.05);
+    headGrp.add(side);
+  }
+
+  const backCap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.315, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.64), hairM);
+  backCap.scale.set(1.02, 1.06, 0.96);
+  backCap.position.set(0, 1.64 - HY, -0.065);
+  headGrp.add(backCap);
+
+  const tails = [];
+  for (const sx of [-1, 1]) {
+    const t = createTail(sx, hairM, tieM);
+    t.rootJoint.position.y -= HY;
+    headGrp.add(t.rootJoint);
+    tails.push(t);
+  }
+
+  const ahoge = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.018, 6, 14, Math.PI * 1.35), hairM);
+  ahoge.position.set(0.02, 2.01 - HY, 0.02);
+  ahoge.rotation.set(Math.PI * 0.5, 0, 0.35);
+  headGrp.add(ahoge);
+
+  for (const sx of [-1, 1]) {
+    const ear = new THREE.Group();
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.26, 12), earOutM);
+    cone.position.y = 0.13;
+    ear.add(cone);
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.18, 10), earInM);
+    inner.position.set(0, 0.11, 0.028);
+    ear.add(inner);
+    ear.position.set(sx * 0.185, 1.90 - HY, -0.02);
+    ear.rotation.z = sx * -0.28;
+    ear.rotation.x = -0.10;
+    headGrp.add(ear);
+  }
+
+  const headphone = new THREE.Group();
+  headphone.position.y = -HY;
+  headGrp.add(headphone);
+
+  const band = new THREE.Mesh(
+    new THREE.TorusGeometry(0.325, 0.045, 10, 30, Math.PI), bandM);
+  band.rotation.set(Math.PI * 0.5, 0, 0);
+  band.position.set(0, 1.68, -0.10);
+  headphone.add(band);
+
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.06, 20), rimM);
+  hub.rotation.x = Math.PI / 2;
+  hub.position.set(0, 1.63, -0.33);
+  headphone.add(hub);
+
+  const hubFace = new THREE.Mesh(new THREE.CircleGeometry(0.10, 20), muffM);
+  hubFace.rotation.y = Math.PI;
+  hubFace.position.set(0, 1.63, -0.362);
+  headphone.add(hubFace);
+  
+  const noteMat = new THREE.MeshBasicMaterial({ color: 0x6bb0ff });
+  const note = new THREE.Group();
+  const nHead = new THREE.Mesh(new THREE.SphereGeometry(0.030, 8, 6), noteMat);
+  nHead.scale.set(1, 0.8, 1);
+  const nStem = new THREE.Mesh(new THREE.BoxGeometry(0.013, 0.080, 0.013), noteMat);
+  nStem.position.set(0.028, 0.052, 0);
+  const nFlag = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.015, 0.013), noteMat);
+  nFlag.position.set(0.051, 0.090, 0);
+  note.add(nHead, nStem, nFlag);
+  note.position.set(0, 1.63, -0.368);
+  note.rotation.y = Math.PI;
+  headphone.add(note);
+
+  for (const sx of [-1, 1]) {
+    const muff = new THREE.Group();
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.155, 0.12, 18), muffM);
+    cup.rotation.z = Math.PI / 2;
+    muff.add(cup);
+
+    const cupRim = new THREE.Mesh(new THREE.TorusGeometry(0.150, 0.024, 8, 22), rimM);
+    cupRim.rotation.y = Math.PI / 2;
+    cupRim.position.x = sx * -0.065;
+    muff.add(cupRim);
+
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.120, 20), muffM);
+    face.rotation.y = sx * -Math.PI / 2;
+    face.position.x = sx * -0.065;
+    muff.add(face);
+
+    muff.position.set(sx * 0.355, 1.63, -0.13);
+    muff.rotation.y = sx * 0.18;
+    headphone.add(muff);
+  }
+
+  const fWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const fPlate = new THREE.Mesh(new THREE.BoxGeometry(0.150, 0.150, 0.030), fM);
+  fPlate.position.set(-0.25, 1.80, 0.01);
+  fPlate.rotation.z = 0.30;
+  fPlate.rotation.y = -0.25;
+  headphone.add(fPlate);
+
+  const fBar1 = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.021, 0.012), fWhite);
+  fBar1.position.set(-0.25, 1.842, 0.027);
+  fBar1.rotation.z = 0.30; fBar1.rotation.y = -0.25;
+  headphone.add(fBar1);
+
+  const fBar2 = new THREE.Mesh(new THREE.BoxGeometry(0.019, 0.110, 0.012), fWhite);
+  fBar2.position.set(-0.287, 1.80, 0.015);
+  fBar2.rotation.z = 0.30; fBar2.rotation.y = -0.25;
+  headphone.add(fBar2);
+
+  const fBar3 = new THREE.Mesh(new THREE.BoxGeometry(0.060, 0.019, 0.012), fWhite);
+  fBar3.position.set(-0.241, 1.765, 0.025);
+  fBar3.rotation.z = 0.30; fBar3.rotation.y = -0.25;
+  headphone.add(fBar3);
+
+  const bodyGrp = new THREE.Group();
+  bodyGrp.rotation.y = 0;
+  root.add(bodyGrp);
+
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.155, 0.25, 6, 14), shirtM);
+  torso.position.y = 1.06;
+  bodyGrp.add(torso);
+
+  const tieKnot = new THREE.Mesh(new THREE.SphereGeometry(0.030, 8, 6), ribM);
+  tieKnot.position.set(0, 1.26, 0.155);
+  bodyGrp.add(tieKnot);
+
+  const ribbons = [];
+  for (const sx of [-1, 1]) {
+    const r = createRibbon(sx, ribM);
+    bodyGrp.add(r.top);
+    ribbons.push(r);
+  }
+
+  const skirtObj = createSkirt(skirtM);
+  bodyGrp.add(skirtObj.root);
+
+  const limbGrp = new THREE.Group();
+  limbGrp.rotation.y = Math.PI;
+  root.add(limbGrp);
+
+  const arms = [];
+  for (const sx of [-1, 1]) {
+    const a = createArm(sx, skinM, shirtM);
+    limbGrp.add(a.shoulder);
+    arms.push(a);
+  }
+
+  const legs = [];
+  for (const sx of [-1, 1]) {
+    const l = createLeg(sx, skinM, sockM, shoeM);
+    limbGrp.add(l.hip);
+    legs.push(l);
+  }
+
+  return { root, bodyGrp, limbGrp, arms, legs, head: headGrp, tails, ribbons, skirtPanels: skirtObj.panels };
+}
+
+const { root: role, bodyGrp, limbGrp, arms, legs, head, tails, ribbons, skirtPanels } = createRole();
+role.rotation.y = Math.PI;
+scene.add(role);
+
+const darkMat = new THREE.MeshStandardMaterial({
+  color: 0x1a0f2a, roughness: 0.35, metalness: 0.7,
+  emissive: 0x2a1040, emissiveIntensity: 0.5
+});
+
+function neonBox(w, h, d, color) {
+  const g = new THREE.Group();
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), darkMat);
+  g.add(mesh);
+  g.add(new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(w*1.01, h*1.01, d*1.01)),
+    new THREE.LineBasicMaterial({ color })));
+  return g;
+}
+
+const coinGeo = new THREE.CylinderGeometry(0.30, 0.30, 0.07, 16);
+const coinMat = new THREE.MeshStandardMaterial({
+  color: 0xffd6f0, emissive: 0xff6bd6, emissiveIntensity: 1.5,
+  roughness: 0.25, metalness: 0.4
+});
+function makeCoin() {
+  const g = new THREE.Group();
+  const c = new THREE.Mesh(coinGeo, coinMat);
+  c.rotation.x = Math.PI / 2;
+  g.add(c);
+  return g;
+}
+
+let PETALS = isMobile ? 80 : 140;
+const petalGeo = new THREE.PlaneGeometry(0.13, 0.13);
+const petalMat = new THREE.MeshBasicMaterial({
+  color: SEASONS[0].particle, side: THREE.DoubleSide,
+  transparent: true, opacity: 0.85, depthWrite: false
+});
+let petals = new THREE.InstancedMesh(petalGeo, petalMat, PETALS);
+petals.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(petals);
+
+let pData = [];
+function initPetals(count) {
+  PETALS = count;
+  scene.remove(petals);
+  petals.dispose();
+  petals = new THREE.InstancedMesh(petalGeo, petalMat, PETALS);
+  petals.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(petals);
+
+  pData = [];
+  for (let i = 0; i < PETALS; i++) {
+    pData.push({
+      x: (Math.random() - 0.5) * 26, y: Math.random() * 16,
+      z: -Math.random() * 130, rx: Math.random() * 6.28,
+      ry: Math.random() * 6.28, sp: 0.6 + Math.random() * 1.2,
+      ph: Math.random() * 6.28
+    });
+  }
+}
+initPetals(isMobile ? 80 : 140);
+
+const dummy = new THREE.Object3D();
+function updatePetals(dt, t) {
+  for (let i = 0; i < PETALS; i++) {
+    const p = pData[i];
+    p.y -= p.sp * dt * 1.6;
+    p.x += Math.sin(t * 0.9 + p.ph) * dt * 0.4;
+    p.rx += dt * 1.2; p.ry += dt * 0.9;
+    if (p.y < -1.5) {
+      p.y = 15 + Math.random() * 3;
+      p.x = (Math.random() - 0.5) * 26;
+      p.z = -Math.random() * 130;
+    }
+    dummy.position.set(p.x, p.y, p.z);
+    dummy.rotation.set(p.rx, p.ry, 0);
+    dummy.updateMatrix();
+    petals.setMatrixAt(i, dummy.matrix);
+  }
+  petals.instanceMatrix.needsUpdate = true;
+}
+
+let seasonIdx = 0;
+const seasonTag = document.getElementById('seasonTag');
+const flashEl = document.getElementById('flash');
+const seasonBtns = document.querySelectorAll('.seasonBtn');
+
+function applySeason(idx) {
+  seasonIdx = ((idx % SEASONS.length) + SEASONS.length) % SEASONS.length;
+  const s = SEASONS[seasonIdx];
+
+  skyUniforms.cTop.value.setHex(s.skyTop);
+  skyUniforms.cMid.value.setHex(s.skyMid);
+  skyUniforms.cBot.value.setHex(s.skyBot);
+
+  scene.fog.color.setHex(s.fog);
+  scene.fog.density = s.fogDensity;
+
+  roadMat.color.setHex(s.road);
+  roadMat.emissive.setHex(s.roadEmissive);
+  lineMat.color.setHex(s.laneLine);
+  edgeMat.color.setHex(s.edge);
+  stripMat.color.setHex(s.strip);
+
+  crownMat.color.setHex(s.crown);
+  crownMat.emissive.setHex(s.crownEmissive);
+  trunkMat.color.setHex(s.trunk);
+
+  petalMat.color.setHex(s.particle);
+  initPetals(isMobile ? Math.round(s.particleCount * 0.6) : s.particleCount);
+
+  rebuildTrees(s.treeType);
+
+  seasonTag.textContent = s.name;
+
+  seasonBtns.forEach(b => {
+    b.classList.toggle('active', Number(b.dataset.season) === seasonIdx);
+  });
+
+  flashEl.style.background = s.flash;
+  flashEl.style.opacity = '0.35';
+  setTimeout(() => { flashEl.style.opacity = '0'; }, 120);
+}
+
+/* ---------- 观赏模式 + 开发者模式 ---------- */
+let observeMode = false;
+let devMode = false;
+const observeBtn = document.getElementById('observeBtn');
+const devBtn = document.getElementById('devBtn');
+const seasonPanel = document.getElementById('seasonPanel');
+let nextSeasonAt = SEASON_SPAN_NORMAL;
+
+function currentSeasonSpan() {
+  return observeMode ? SEASON_SPAN_OBSERVE : SEASON_SPAN_NORMAL;
+}
+
+function setObserveMode(on) {
+  observeMode = on;
+  observeBtn.classList.toggle('on', on);
+  observeBtn.textContent = on ? '观赏中' : '观赏模式';
+
+  if (on) {
+    for (const ob of obstacles) scene.remove(ob);
+    for (const c of coinList) scene.remove(c);
+    obstacles.length = 0;
+    coinList.length = 0;
+    spawnT = 1e9;
+    coinT = 1e9;
+    const span = SEASON_SPAN_OBSERVE;
+    nextSeasonAt = (Math.floor(distance / span) + 1) * span;
+  } else {
+    spawnT = 0.35;
+    coinT = 0.55;
+    const span = SEASON_SPAN_NORMAL;
+    nextSeasonAt = (Math.floor(distance / span) + 1) * span;
+  }
+}
+observeBtn.onclick = () => setObserveMode(!observeMode);
+
+const devLayer = document.getElementById('devLayer');
+const devPwd = document.getElementById('devPwd');
+const devErr = document.getElementById('devErr');
+
+function openDevLayer() {
+  devPwd.value = '';
+  devErr.classList.remove('show');
+  devLayer.classList.add('show');
+  setTimeout(() => devPwd.focus(), 60);
+}
+function closeDevLayer() {
+  devLayer.classList.remove('show');
+  devPwd.blur();
+}
+function setDevMode(on) {
+  devMode = on;
+  devBtn.classList.toggle('on', on);
+  devBtn.textContent = on ? '开发者(开)' : '开发者';
+  seasonPanel.classList.toggle('show', on);
+  if (!on) {
+    // 退出开发者模式：恢复自动切季，从下一个间隔算起
+    const span = currentSeasonSpan();
+    nextSeasonAt = (Math.floor(distance / span) + 1) * span;
+  }
+}
+devBtn.onclick = () => {
+  if (devMode) { setDevMode(false); return; }
+  openDevLayer();
+};
+document.getElementById('devCancel').onclick = closeDevLayer;
+document.getElementById('devOk').onclick = () => {
+  if (devPwd.value === DEV_PASSWORD) {
+    setDevMode(true);
+    closeDevLayer();
+  } else {
+    devErr.classList.add('show');
+    devPwd.value = '';
+    devPwd.focus();
+  }
+};
+devPwd.addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('devOk').click();
+});
+devLayer.addEventListener('click', e => {
+  if (e.target === devLayer) closeDevLayer();
+});
+
+/* 右侧换季按钮：点击直接切季，同时推迟自动换季到下一个整倍点 */
+seasonBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const idx = Number(btn.dataset.season);
+    applySeason(idx);
+    const span = currentSeasonSpan();
+    nextSeasonAt = (Math.floor(distance / span) + 1) * span;
+  });
+});
+
+/* ---------- 状态 ---------- */
+let speed = 18, distance = 0, coinCount = 0;
+let running = false, gameOver = false;
+let spawnT = 0, coinT = 0, runPhase = 0;
+let wasGrounded = true, landT = 0;
+const state = { lane: 1, x: 0, y: 0, vy: 0, grounded: true, sliding: false, slideT: 0 };
+const obstacles = [], coinList = [];
+
+const startMask = document.getElementById('startMask');
+const overMask = document.getElementById('overMask');
+
+function spawnObstacle() {
+  if (observeMode) return;
+  const lane = Math.floor(Math.random() * 3);
+  const r = Math.random();
+  let type, mesh;
+  if (r < 0.40) {
+    type = 'block'; mesh = neonBox(1.5, 2.3, 0.85, 0xff2f9e); mesh.position.y = 1.15;
+  } else if (r < 0.70) {
+    type = 'low'; mesh = neonBox(2.4, 0.85, 0.8, 0x35e0ff); mesh.position.y = 0.425;
+  } else {
+    type = 'high'; mesh = neonBox(2.4, 0.8, 0.8, 0xffb020); mesh.position.y = 2.10;
+  }
+  mesh.position.x = LANES[lane];
+  mesh.position.z = -120;
+  mesh.userData = { type, lane };
+  scene.add(mesh);
+  obstacles.push(mesh);
+}
+
+function spawnCoin() {
+  if (observeMode) return;
+  const lane = Math.floor(Math.random() * 3);
+  const c = makeCoin();
+  c.position.set(LANES[lane], 1.0, -120);
+  c.userData = { lane };
+  scene.add(c);
+  coinList.push(c);
+}
+
+function hit() {
+  if (devMode || observeMode) return;
+  if (gameOver) return;
+  gameOver = true;
+  running = false;
+  document.getElementById('fdist').textContent = Math.floor(distance);
+  document.getElementById('fcoin').textContent = coinCount;
+  overMask.classList.remove('hidden');
+}
+
+function resetGame() {
+  for (const ob of obstacles) scene.remove(ob);
+  for (const c of coinList) scene.remove(c);
+  obstacles.length = 0;
+  coinList.length = 0;
+
+  speed = 18; distance = 0; coinCount = 0;
+  spawnT = 0; coinT = 0; runPhase = 0;
+  wasGrounded = true; landT = 0;
+  state.lane = 1; state.x = 0; state.y = 0; state.vy = 0;
+  state.grounded = true; state.sliding = false; state.slideT = 0;
+
+  role.position.set(0, 0, 0);
+  role.rotation.x = 0;
+  role.rotation.y = Math.PI;
+  role.scale.set(1, 1, 1);
+  head.rotation.set(0, 0, 0);
+
+  document.getElementById('dist').textContent = '0';
+  document.getElementById('coin').textContent = '0';
+
+  applySeason(0);
+  nextSeasonAt = currentSeasonSpan();
+  if (observeMode) { spawnT = 1e9; coinT = 1e9; }
+
+  gameOver = false;
+  running = true;
+  overMask.classList.add('hidden');
+  startMask.classList.add('hidden');
+}
+
+document.getElementById('startBtn').onclick = resetGame;
+document.getElementById('againBtn').onclick = resetGame;
+
+/* ---------- 操作 ---------- */
+function moveLeft()  { if (running && !gameOver) state.lane = Math.max(0, state.lane - 1); }
+function moveRight() { if (running && !gameOver) state.lane = Math.min(2, state.lane + 1); }
+function jump() {
+  if (!running || gameOver) return;
+  if (state.grounded || devMode) {
+    state.vy = JUMP_V;
+    state.grounded = false;
+    state.sliding = false;
+  }
+}
+function slide() {
+  if (!running || gameOver) return;
+  if (state.grounded && !state.sliding) {
+    state.sliding = true; state.slideT = 0.60;
+  }
+}
+
+addEventListener('keydown', e => {
+  switch (e.key) {
+    case 'ArrowLeft': case 'a': case 'A': moveLeft(); break;
+    case 'ArrowRight': case 'd': case 'D': moveRight(); break;
+    case ' ': case 'ArrowUp': case 'w': case 'W': jump(); break;
+    case 'ArrowDown': case 's': case 'S': slide(); break;
+  }
+});
+
+let tsX = 0, tsY = 0, swiped = false;
+const THRESH = 28;
+
+document.addEventListener('touchstart', e => {
+  if (e.target.closest('button, input, .box')) return;
+  const t = e.touches[0];
+  tsX = t.clientX; tsY = t.clientY; swiped = false;
+}, { passive: true });
+
+document.addEventListener('touchmove', e => {
+  if (swiped) return;
+  if (e.target.closest('button, input, .box')) return;
+  const t = e.touches[0];
+  const dx = t.clientX - tsX, dy = t.clientY - tsY;
+  if (Math.abs(dx) < THRESH && Math.abs(dy) < THRESH) return;
+  swiped = true;
+  if (Math.abs(dx) > Math.abs(dy)) {
+    dx > 0 ? moveRight() : moveLeft();
+  } else {
+    dy < 0 ? jump() : slide();
+  }
+}, { passive: true });
+
+document.addEventListener('touchend', () => { swiped = false; }, { passive: true });
+
+/* ---------- 姿态 ---------- */
+const pose = {
+  bodyRotX: 0, bodyScaleY: 1, bodyY: 0,
+  armMode: 'idle', legMode: 'idle'
+};
+
+function setPoseTargets() {
+  if (!state.grounded) {
+    pose.armMode = 'jump';
+    pose.legMode = 'jump';
+    pose.bodyRotX = -0.08; pose.bodyScaleY = 1; pose.bodyY = 0;
+  } else if (state.sliding) {
+    pose.armMode = 'slide';
+    pose.legMode = 'slide';
+    pose.bodyRotX = 0.55; pose.bodyScaleY = 0.86; pose.bodyY = -0.22;
+  } else if (!running || distance < 2.5) {
+    pose.armMode = 'pray';
+    pose.legMode = 'idle';
+    pose.bodyRotX = 0; pose.bodyScaleY = 1; pose.bodyY = 0;
+  } else {
+    pose.armMode = 'run';
+    pose.legMode = 'run';
+    pose.bodyRotX = 0.06; pose.bodyScaleY = 1; pose.bodyY = 0;
+  }
+}
+
+function swingChain(joints, baseAngle, t, spd, amp, dir, k, extra = 0) {
+  const phases = [0, 0.7, 1.4];
+  const mults  = [1.0, 1.6, 2.2];
+  for (let i = 0; i < joints.length; i++) {
+    const j = joints[i];
+    if (!j) continue;
+    const target = baseAngle * mults[i] * 0.55
+                 + Math.sin(t * spd - phases[i]) * amp * mults[i] * dir
+                 + extra * mults[i] * 0.3;
+    j.rotation.x += (target - j.rotation.x) * k;
+  }
+}
+
+function applyPose(dt, t) {
+  const k = Math.min(1, dt * 16);
+
+  role.rotation.x += (pose.bodyRotX - role.rotation.x) * k;
+  role.scale.y += (pose.bodyScaleY - role.scale.y) * k;
+  role.position.set(state.x, state.y + pose.bodyY, 0);
+
+  const amp = 0.055 + Math.min(speed / 420, 0.08);
+  const spd = 7.5 + speed * 0.22;
+  const jumpExtra = state.grounded ? 0 : 1.6;
+  const slideExtra = state.sliding ? -0.8 : 0;
+
+  if (landT > 0) landT = Math.max(0, landT - dt);
+  const landK = landT / 0.25;
+  const landCrouch = landK * 0.35;
+
+  /* 手臂 */
+  if (pose.armMode === 'pray') {
+    for (const a of arms) {
+      a.shoulder.rotation.x += (1.35 - a.shoulder.rotation.x) * k;
+      a.shoulder.rotation.z += (a.side * 0.55 - a.shoulder.rotation.z) * k;
+      a.elbow.rotation.x += (-0.25 - a.elbow.rotation.x) * k;
+      a.wrist.rotation.x += (-0.15 - a.wrist.rotation.x) * k;
+    }
+  } else if (pose.armMode === 'jump') {
+    for (const a of arms) {
+      a.shoulder.rotation.x += (1.5 - a.shoulder.rotation.x) * k;
+      a.shoulder.rotation.z += (a.side * 0.25 - a.shoulder.rotation.z) * k;
+      a.elbow.rotation.x += (-0.3 - a.elbow.rotation.x) * k;
+      a.wrist.rotation.x += (-0.2 - a.wrist.rotation.x) * k;
+    }
+  } else if (pose.armMode === 'slide') {
+    for (const a of arms) {
+      a.shoulder.rotation.x += (-1.35 - a.shoulder.rotation.x) * k;
+      a.shoulder.rotation.z += (-a.side * 0.30 - a.shoulder.rotation.z) * k;
+      a.elbow.rotation.x += (-0.4 - a.elbow.rotation.x) * k;
+      a.wrist.rotation.x += (-0.2 - a.wrist.rotation.x) * k;
+    }
+  } else {
+    runPhase += dt * 14;
+    const sw = Math.sin(runPhase);
+    for (let i = 0; i < 2; i++) {
+      const a = arms[i];
+      const dir = i === 0 ? 1 : -1;
+      const baseAngle = sw * 0.85 * dir;
+      swingChain([a.shoulder, a.elbow, a.wrist], baseAngle, t, spd, amp * 0.6, dir, k);
+      a.shoulder.rotation.z += (a.side * 0.08 - a.shoulder.rotation.z) * k;
+    }
+  }
+
+  /* 腿 */
+  if (pose.legMode === 'jump') {
+    const targets = [
+      { hip: 0.65, knee: 1.10, ankle: -0.20 },
+      { hip: 0.20, knee: 0.70, ankle: -0.15 }
+    ];
+    const fallK = Math.max(0, Math.min(1, -state.vy / 9));
+    targets[0].hip   -= fallK * 0.35;
+    targets[0].knee  -= fallK * 0.75;
+    targets[1].hip   -= fallK * 0.15;
+    targets[1].knee  -= fallK * 0.35;
+
+    for (let i = 0; i < 2; i++) {
+      const l = legs[i];
+      const tg = targets[i];
+      l.hip.rotation.x += (tg.hip - l.hip.rotation.x) * k;
+      l.knee.rotation.x += (tg.knee - l.knee.rotation.x) * k;
+      l.ankle.rotation.x += (tg.ankle - l.ankle.rotation.x) * k;
+    }
+  } else if (pose.legMode === 'slide') {
+    for (let i = 0; i < 2; i++) {
+      const l = legs[i];
+      const target = i === 0 ? -0.95 : -0.75;
+      l.hip.rotation.x += (target - l.hip.rotation.x) * k;
+      l.knee.rotation.x += (0.4 - l.knee.rotation.x) * k;
+      l.ankle.rotation.x += (0.2 - l.ankle.rotation.x) * k;
+    }
+  } else if (pose.legMode === 'run') {
+    const sw = Math.sin(runPhase);
+    for (let i = 0; i < 2; i++) {
+      const l = legs[i];
+      const dir = i === 0 ? 1 : -1;
+      const baseAngle = sw * 0.90 * dir;
+      swingChain([l.hip, l.knee, l.ankle], baseAngle, t, spd, amp * 0.8, dir, k);
+      l.knee.rotation.x += (landCrouch) * k;
+      l.hip.rotation.x  += (landCrouch * 0.4) * k;
+    }
+  } else {
+    for (const l of legs) {
+      l.hip.rotation.x += (0 - l.hip.rotation.x) * k;
+      l.knee.rotation.x += (landCrouch - l.knee.rotation.x) * k;
+      l.ankle.rotation.x += (0 - l.ankle.rotation.x) * k;
+    }
+  }
+
+  /* 头部 */
+  {
+    const nod = state.grounded && pose.legMode === 'run'
+      ? Math.sin(runPhase * 2) * 0.045
+      : 0;
+    const tiltZ = (state.x / 2.2) * 0.08;
+    const pitchBase = !state.grounded ? -0.10 : (state.sliding ? 0.14 : 0);
+    const landNod = landCrouch * 0.35;
+
+    const targetX = nod + pitchBase + landNod;
+    const targetZ = tiltZ;
+
+    const hk = Math.min(1, dt * 10);
+    head.rotation.x += (targetX - head.rotation.x) * hk;
+    head.rotation.z += (targetZ - head.rotation.z) * hk;
+    head.rotation.y += (Math.sin(t * 1.1) * 0.03 - head.rotation.y) * hk;
+  }
+
+  /* 双马尾 */
+  for (let i = 0; i < 2; i++) {
+    const tl = tails[i];
+    const ph = i * 1.4;
+    const dir = tl.side;
+    const a1 = Math.sin(t * spd + ph) * amp * 1.0;
+    const a1z = Math.sin(t * spd * 0.85 + ph + 0.6) * amp * 0.7 * dir;
+    tl.j1.rotation.x += ((a1 + (jumpExtra + slideExtra) * 0.35) - tl.j1.rotation.x) * (k * 0.9);
+    tl.j1.rotation.z += (a1z - tl.j1.rotation.z) * (k * 0.9);
+
+    const a2 = Math.sin(t * spd - 0.8 + ph) * amp * 1.5;
+    const a2z = Math.sin(t * spd * 0.85 - 0.8 + ph + 0.6) * amp * 1.1 * dir;
+    tl.j2.rotation.x += ((a2 + (jumpExtra + slideExtra) * 0.55) - tl.j2.rotation.x) * (k * 0.9);
+    tl.j2.rotation.z += (a2z - tl.j2.rotation.z) * (k * 0.9);
+
+    const a3 = Math.sin(t * spd - 1.6 + ph) * amp * 2.2;
+    const a3z = Math.sin(t * spd * 0.85 - 1.6 + ph + 0.6) * amp * 1.6 * dir;
+    tl.j3.rotation.x += ((a3 + (jumpExtra + slideExtra) * 0.8) - tl.j3.rotation.x) * (k * 0.9);
+    tl.j3.rotation.z += (a3z - tl.j3.rotation.z) * (k * 0.9);
+
+    tl.rootJoint.rotation.x += ((state.grounded ? 0.10 : 0.24) - tl.rootJoint.rotation.x) * k;
+    tl.rootJoint.rotation.z += ((state.sliding ? dir * 0.10 : 0) - tl.rootJoint.rotation.z) * k;
+  }
+
+  /* 裙摆 */
+  for (let i = 0; i < skirtPanels.length; i++) {
+    const p = skirtPanels[i];
+    const baseYaw = (i / 4) * Math.PI * 2;
+    const outer = Math.cos(baseYaw) * (state.x / 2.2);
+    const sw = Math.sin(t * spd * 0.8 + i * 1.3) * amp * (1.2 + Math.abs(outer) * 1.5);
+    const lift = state.sliding ? 0.35 : (state.grounded ? 0.08 : 0.30);
+    p.rotation.x += ((lift + sw * Math.sin(baseYaw + 1.57)) - p.rotation.x) * k;
+    p.rotation.z += (sw * Math.cos(baseYaw) - p.rotation.z) * k;
+    p.rotation.y = baseYaw;
+  }
+
+  /* 领结飘带 */
+  for (let i = 0; i < ribbons.length; i++) {
+    const r = ribbons[i];
+    const dir = r.side;
+    const sw1 = Math.sin(t * spd * 1.1 + i * 1.6) * amp * 1.2;
+    const sw2 = Math.sin(t * spd * 1.1 - 0.9 + i * 1.6) * amp * 2.0;
+    const lift = state.sliding ? -0.25 : (state.grounded ? 0.10 : 0.40);
+    r.top.rotation.x += ((lift + sw1) - r.top.rotation.x) * k;
+    r.top.rotation.z += ((dir * 0.22) + Math.sin(t * spd * 0.9 + i) * amp * 0.6 * dir - r.top.rotation.z) * k;
+    r.bottom.rotation.x += ((lift * 1.4 + sw2) - r.bottom.rotation.x) * k;
+    r.bottom.rotation.z += (Math.sin(t * spd * 0.9 - 0.9 + i) * amp * 1.2 * dir - r.bottom.rotation.z) * k;
+  }
+}
+
+/* ---------- 主循环 ---------- */
+const clock = new THREE.Clock();
+let elapsed = 0;
+
+function update(dt, t) {
+  if (running && !gameOver) {
+    speed = 18 + Math.min(distance / 90, 24);
+    distance += speed * dt;
+    document.getElementById('dist').textContent = Math.floor(distance);
+    document.getElementById('coin').textContent = coinCount;
+
+    // 开发者模式：不自动换季；普通/观赏模式按间隔自动换季
+    if (!devMode && distance >= nextSeasonAt) {
+      nextSeasonAt += currentSeasonSpan();
+      applySeason(seasonIdx + 1);
+    }
+
+    const tx = LANES[state.lane];
+    state.x += (tx - state.x) * Math.min(1, dt * 12);
+
+    wasGrounded = state.grounded;
+    if (!state.grounded) {
+      state.vy += GRAV * dt;
+      state.y += state.vy * dt;
+      if (state.y <= 0) { state.y = 0; state.vy = 0; state.grounded = true; }
+    }
+    if (!wasGrounded && state.grounded) {
+      landT = 0.25;
+    }
+
+    if (state.sliding) {
+      state.slideT -= dt;
+      if (state.slideT <= 0) state.sliding = false;
+    }
+
+    spawnT -= dt;
+    if (spawnT <= 0) { spawnT = 0.55 + Math.random() * 0.50; spawnObstacle(); }
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const ob = obstacles[i];
+      ob.position.z += speed * dt;
+      if (!observeMode && !devMode && Math.abs(ob.position.z) < speed * dt + 0.55) {
+        const sameLane = Math.abs(state.x - LANES[ob.userData.lane]) < 1.15;
+        if (sameLane) {
+          const t2 = ob.userData.type;
+          if (t2 === 'block') hit();
+          else if (t2 === 'low' && state.y < 0.90) hit();
+          else if (t2 === 'high' && !state.sliding) hit();
+        }
+      }
+      if (ob.position.z > 12) { scene.remove(ob); obstacles.splice(i, 1); }
+    }
+
+    coinT -= dt;
+    if (coinT <= 0) { coinT = 0.60 + Math.random() * 0.70; spawnCoin(); }
+
+    for (let i = coinList.length - 1; i >= 0; i--) {
+      const c = coinList[i];
+      c.position.z += speed * dt;
+      c.rotation.y += dt * 3.2;
+
+      if (devMode) {
+        const dz = c.position.z - 0;
+        const dx = c.position.x - state.x;
+        const dist2 = dx * dx + dz * dz;
+        if (dist2 < 3.5 * 3.5) {
+          c.position.x += (state.x - c.position.x) * Math.min(1, dt * 12);
+          c.position.z += (0 - c.position.z) * Math.min(1, dt * 12);
+        }
+        if (Math.abs(c.position.z) < 1.4 && Math.abs(c.position.x - state.x) < 1.6) {
+          coinCount++; scene.remove(c); coinList.splice(i, 1); continue;
+        }
+      } else if (Math.abs(c.position.z) < 0.95 &&
+                 Math.abs(state.x - LANES[c.userData.lane]) < 1.15) {
+        coinCount++; scene.remove(c); coinList.splice(i, 1); continue;
+      }
+
+      if (c.position.z > 12) { scene.remove(c); coinList.splice(i, 1); }
+    }
+
+    const SPAN = 18 * 22;
+    for (const s of strips) {
+      s.position.z += speed * dt;
+      if (s.position.z > 8) s.position.z -= SPAN;
+    }
+    const TSPAN = TREE_COUNT * 22;
+    for (const tr of trees) {
+      tr.position.z += speed * dt;
+      if (tr.position.z > 12) tr.position.z -= TSPAN;
+    }
+  }
+
+  setPoseTargets();
+  applyPose(dt, t);
+
+  camera.position.x += (state.x * 0.42 - camera.position.x) * Math.min(1, dt * 4);
+  camera.position.y = 4.4 + state.y * 0.18;
+  camera.lookAt(state.x * 0.26, 1.55 + state.y * 0.35, -10);
+
+  updatePetals(dt, t);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  elapsed += dt;
+  update(dt, elapsed);
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
+          
